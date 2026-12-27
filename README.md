@@ -31,7 +31,7 @@ Default admin login: `admin` / `admin123`. Change it with environment variables 
 ADMIN_USERNAME=owner ADMIN_PASSWORD=strongpass npm start
 ```
 
-After that, use the admin panel to add locations and trainer accounts. Trainer usernames are case-insensitive and each location gets exactly one trainer.
+After that, use the admin panel to add locations and trainer accounts. Trainer usernames are case-insensitive and each location gets exactly one trainer. When `ADMIN_PASSWORD` is set explicitly, it is kept in sync on every start, so changing the variable and restarting updates the admin password.
 
 ### Demo trainer account (local testing only)
 
@@ -60,7 +60,7 @@ On first run (when no locations exist yet) the database is seeded with the acade
 | Sharaang Marksmen Club – Panathur | Panathur | Munnireddy Layout, Panathur, Bengaluru, Karnataka 560087 |
 | Sharaang Marksmen Club – Varthur | Varthur | Play Arena, LG87, Gunjur - Mugalur Rd, Halasahalli Thippasandra, Varthur, Bengaluru, Karnataka 560087 |
 
-They appear on the home page ("Find a range near you"), in the per-range leaderboards, and in the chatbot's location answers. Each range also has a **Directions on Google Maps** link (a `https://www.google.com/maps/dir/?api=1&destination=...` URL stored in `locations.maps_url`) that opens turn-by-turn directions in Google Maps; the same link shows in the admin range list and as a "Directions · <area>" chip in the chatbot. After the first run, ranges are managed from the admin panel (add, edit, delete, including the optional Google Maps directions link); the seed only runs when the locations table is empty.
+They appear on the home page ("Find a range near you"), in the per-range leaderboards, and in the chatbot's location answers. Each range also has a **Directions on Google Maps** link (a `https://www.google.com/maps/dir/?api=1&destination=...` URL stored in `locations.maps_url`) that opens turn-by-turn directions in Google Maps; the same link shows in the admin range list and as a "Directions – <area>" chip in the chatbot. After the first run, ranges are managed from the admin panel (add, edit, delete, including the optional Google Maps directions link); the seed only runs when the locations table is empty.
 
 ## Data
 
@@ -90,7 +90,7 @@ The site supports light and dark modes. Use the sun/moon button in the top navig
 | `/trainer/login` | Public | Trainer login |
 | `/admin` | Admin | Overview |
 | `/admin/locations` | Admin | Add / edit / delete ranges (incl. Google Maps directions link) |
-| `/admin/trainers` | Admin | Create / reset / remove trainer accounts |
+| `/admin/trainers` | Admin | Create, reset or remove trainer accounts |
 | `/trainer` | Trainer | Register participants, record scores |
 
 ## Hosting (free, open-source stack)
