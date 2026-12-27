@@ -1,0 +1,25 @@
+# Render Blueprint — deploys the Node/Express + SQLite app as a web service.
+# On https://dashboard.render.com: New + -> Blueprint -> pick this repo.
+# The persistent disk is required so the database and sessions survive deploys.
+services:
+  - type: web
+    name: sharaang-fun-shooting
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATA_DIR
+        value: /var/data
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+    disk:
+      name: sharaang-data
+      mountPath: /var/data
+      sizeGB: 1

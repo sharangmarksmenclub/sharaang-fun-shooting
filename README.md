@@ -109,6 +109,17 @@ The app is ready for that:
   - `PORT` — set automatically by most hosts (defaults to `3000`).
 - The `Dockerfile` builds the frontend and serves it with Express; mount a volume at `/app/data` and set `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
 
+### Deploy on Render (one-click blueprint)
+
+The repo includes a `render.yaml` blueprint that configures a Node web service, a 1 GB persistent disk mounted at `/var/data` (`DATA_DIR`), Node 24 and an `ADMIN_PASSWORD` prompt:
+
+1. Sign in at [dashboard.render.com](https://dashboard.render.com) with GitHub (account `sharangmarksmenclub`).
+2. **New + → Blueprint**, pick the `sharaang-fun-shooting` repo and click **Apply**.
+3. Enter the `ADMIN_PASSWORD` when prompted (this becomes the `admin` login).
+4. Render builds the site and gives you a public `https://…onrender.com` URL. Every push to `main` redeploys automatically.
+
+The blueprint uses Render's **Starter** plan because persistent disks are not available on the free instance type; without a disk, the SQLite database would be reset on every deploy or restart.
+
 ### Deployment checklist
 
 - Run `npm run build` so `dist/` contains the latest React frontend, then `npm start`.
