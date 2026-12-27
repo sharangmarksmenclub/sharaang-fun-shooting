@@ -6,6 +6,13 @@ let cachedSecret = null;
 
 function getSecret() {
   if (cachedSecret) return cachedSecret;
+  // Hosts with an ephemeral filesystem should set SESSION_SECRET so logins survive
+  // restarts and redeploys. Without it, a random secret is stored in data/session-secret.
+  const fromEnv = String(process.env.SESSION_SECRET || '').trim();
+  if (fromEnv) {
+    cachedSecret = fromEnv;
+    return cachedSecret;
+  }
   if (fs.existsSync(SECRET_PATH)) {
     cachedSecret = fs.readFileSync(SECRET_PATH, 'utf8').trim();
   } else {

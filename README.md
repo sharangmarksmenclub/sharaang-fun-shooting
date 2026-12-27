@@ -13,7 +13,7 @@ Package: **₹500 = 20 shots** at any range, any time.
 
 ## Run locally
 
-Requires Node.js 22.13+ (uses the built-in `node:sqlite`).
+Requires Node.js 22.13+. No database server is needed: locally the app stores data in a SQLite file using libSQL (`@libsql/client`), the open-source SQLite-compatible engine.
 
 ```bash
 npm install
@@ -64,7 +64,9 @@ They appear on the home page ("Find a range near you"), in the per-range leaderb
 
 ## Data
 
-SQLite database and the session secret live in `data/` (created automatically, git-ignored). Delete `data/` to start fresh — the admin account and the five ranges are re-seeded automatically.
+- **Local development / self-hosting:** the SQLite database file and the session secret live in `data/` (created automatically, git-ignored). Delete `data/` to start fresh — the admin account and the five ranges are re-seeded automatically. `DATA_DIR` can move this folder (for example onto a mounted volume).
+- **Cloud database (free hosting):** when `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are set, every query goes to [Turso Cloud](https://turso.tech) (hosted libSQL, free tier) instead of the local file. Nothing needs to be written to disk, so the app runs on hosts with an ephemeral filesystem. The schema, admin account and five ranges are created automatically on first start.
+- **Sessions:** signed with `SESSION_SECRET` when set; otherwise a random secret is generated once and stored in `data/session-secret`.
 
 ## Design
 
@@ -91,39 +93,60 @@ The site supports light and dark modes. Use the sun/moon button in the top navig
 | `/admin/trainers` | Admin | Create / reset / remove trainer accounts |
 | `/trainer` | Trainer | Register participants, record scores |
 
-## Hosting
+## Hosting (free, open-source stack)
 
-**GitHub Pages cannot run this site.** GitHub Pages only serves static files; this app needs the Node.js server (`server.js`), the `/api` routes, trainer/admin logins and the SQLite database. The recommended setup is:
+**GitHub Pages cannot run this site** — Pages only serves static files, while this app needs the Node.js server (`server.js`), the `/api` routes, trainer/admin logins and a database. The recommended stack costs **₹0/month** and needs no credit card:
 
-1. **Source code on GitHub** — push this repository to GitHub.
-2. **Deploy it as a Node web service** on a host that can run Node and keep a disk, for example [Render](https://render.com), [Railway](https://railway.com) or [Fly.io](https://fly.io), connected to the GitHub repo.
+| Piece | Service | What it does |
+| --- | --- | --- |
+| Code | **GitHub** (this repo) | Source, history, auto-deploy trigger on every push to `main` |
+| App server | **Render Free** web service | Runs Node 24 + Express + the built React frontend, HTTPS included |
+| Database | **Turso Free** (hosted libSQL/SQLite) | Stores accounts, participants, scores and leaderboard archives — no local disk needed |
 
-The app is ready for that:
+Everything in the app is open source: React, Vite, Express, libSQL/SQLite, and Node. Render is free for one web service (750 instance hours per month, 512 MB RAM, 5 GB bandwidth); it **spins down after 15 idle minutes** and wakes on the next visit (about a minute). Turso Free includes 5 GB storage, 500M row reads and 10M row writes per month.
 
-- Build command: `npm install && npm run build`
-- Start command: `npm start`
-- Node version: 22.13+ (the `Dockerfile` uses Node 24)
-- Environment variables:
-  - `ADMIN_USERNAME`, `ADMIN_PASSWORD` — the admin login created on first run. Change from the default `admin` / `admin123` before going live.
-  - `DATA_DIR` — folder for the SQLite database and session secret (defaults to `data/` in the project). Point this at the host's **persistent disk / volume** (for example `/var/data` on Render, with the disk mounted at the same path) so accounts, participants and scores survive restarts and redeploys.
-  - `PORT` — set automatically by most hosts (defaults to `3000`).
-- The `Dockerfile` builds the frontend and serves it with Express; mount a volume at `/app/data` and set `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
+### One-time setup
 
-### Deploy on Render (one-click blueprint)
+**1. Create the free Turso database**
 
-The repo includes a `render.yaml` blueprint that configures a Node web service, a 1 GB persistent disk mounted at `/var/data` (`DATA_DIR`), Node 24 and an `ADMIN_PASSWORD` prompt:
+1. Sign in at [turso.tech](https://turso.tech) with GitHub (account `sharangmarksmenclub`).
+2. Create a **libSQL** database (the SQLite-compatible type — not the newer "Turso Database" engine), e.g. `sharaang-fun-shooting`, in the region closest to Bangalore (Mumbai/Singapore).
+3. Copy the database URL — it looks like `libsql://sharaang-fun-shooting-<org>.turso.io`.
+4. Create a database **token** (read/write) and copy it — it is shown only once.
+
+**2. Deploy on Render**
 
 1. Sign in at [dashboard.render.com](https://dashboard.render.com) with GitHub (account `sharangmarksmenclub`).
-2. **New + → Blueprint**, pick the `sharaang-fun-shooting` repo and click **Apply**.
-3. Enter the `ADMIN_PASSWORD` when prompted (this becomes the `admin` login).
-4. Render builds the site and gives you a public `https://…onrender.com` URL. Every push to `main` redeploys automatically.
+2. Click **New + → Blueprint**, choose the `sharaang-fun-shooting` repo and click **Apply**. The repo's `render.yaml` fills in the rest (Node 24, `plan: free`, region Singapore, build `npm ci --include=dev && npm run build`, start `npm start`).
+3. When prompted, enter:
+   - `TURSO_DATABASE_URL` — the `libsql://…` URL from step 1
+   - `TURSO_AUTH_TOKEN` — the token from step 1
+   - `ADMIN_PASSWORD` — the password you want for the `admin` login
+4. Click **Deploy**. Render builds the site and gives you a public `https://…onrender.com` URL. On first start the app creates its tables, seeds the five Bangalore ranges and the admin account. Every later push to `main` redeploys automatically.
 
-The blueprint uses Render's **Starter** plan because persistent disks are not available on the free instance type; without a disk, the SQLite database would be reset on every deploy or restart.
+**3. Optional — keep it warm:** Render sleeps after 15 minutes without traffic. The 750 free instance hours cover one service running all month, so a free uptime pinger ([cron-job.org](https://cron-job.org) or [UptimeRobot](https://uptimerobot.com)) requesting `https://<your-app>.onrender.com/api/home` every 10 minutes keeps the site instant.
+
+### Environment variables
+
+| Variable | Needed | Purpose |
+| --- | --- | --- |
+| `TURSO_DATABASE_URL` | Cloud DB | `libsql://…` URL of the Turso database. Omit to use a local SQLite file instead. |
+| `TURSO_AUTH_TOKEN` | Cloud DB | Token for the Turso database. |
+| `SESSION_SECRET` | Cloud DB | Random string used to sign login cookies. `render.yaml` generates one automatically. |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Recommended | Admin login created on first run (default `admin` / `admin123`). Changing `ADMIN_PASSWORD` later and restarting/redeploying updates the admin password. |
+| `DATA_DIR` | Local-file mode only | Folder for the SQLite file and session secret when not using Turso (defaults to `data/`). Must be a persistent disk on a host. |
+| `PORT` | No | Port to listen on (default `3000`; set automatically by most hosts). |
+
+### Other ways to host
+
+- **Always-on server / VPS with Docker:** `Dockerfile` builds the frontend and runs the server with a local SQLite file. Mount a volume at `/app/data` (or set `DATA_DIR`) and set `ADMIN_PASSWORD`; optionally pass `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` to use Turso instead. Works on any open-source-friendly VPS, an always-free VM, or a spare computer.
+- **Other Node hosts:** any host that runs `npm ci --include=dev && npm run build` then `npm start` works. Without Turso it needs a persistent disk for `DATA_DIR`; with Turso it does not.
+- **Paid convenience:** Render's Starter plan (~$7/month) removes the spin-down delay and lets you attach a persistent disk (`DATA_DIR=/var/data`) if you prefer a local database file.
 
 ### Deployment checklist
 
-- Run `npm run build` so `dist/` contains the latest React frontend, then `npm start`.
-- Set a strong `ADMIN_PASSWORD` before exposing the app.
-- Sessions are signed cookies; the signing secret is generated once in `data/session-secret` (or `$DATA_DIR/session-secret`). Keep it safe and stable across restarts.
-- Run behind HTTPS in production so cookies are not sent over plain HTTP. Hosts like Render and Railway give you HTTPS automatically.
-- `data/` (database, session secret) is git-ignored and never committed. The first run creates the admin account and seeds the five ranges automatically.
+- Use HTTPS (Render does this automatically; cookies are `HttpOnly` + `SameSite=Lax`).
+- Set a strong `ADMIN_PASSWORD` before going live. To change it later, update the variable on the host and redeploy (it is applied on the next start).
+- Keep `SESSION_SECRET` stable (and secret) so logins survive restarts.
+- `data/` (local database, session secret) is git-ignored and never committed. In Turso mode nothing is stored on disk.
+- The first run creates the admin account and seeds the five ranges automatically; manage trainers and ranges from the admin panel afterwards.

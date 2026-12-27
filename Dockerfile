@@ -1,18 +1,22 @@
-# Sharaang Fun Shooting — production image (Express + SQLite + built React frontend)
+# Sharaang Fun Shooting — production image (Express + built React frontend).
+# By default it stores data in a local SQLite file under /app/data (mount a volume there).
+# To use Turso Cloud instead, pass TURSO_DATABASE_URL and TURSO_AUTH_TOKEN at runtime.
 FROM node:24-slim
 
 WORKDIR /app
-ENV NODE_ENV=production \
-    PORT=3000 \
+ENV PORT=3000 \
     DATA_DIR=/app/data
 
 COPY package.json package-lock.json ./
-RUN npm ci
+# Dev dependencies are needed for the Vite build below.
+RUN npm ci --include=dev
 
 COPY . .
 RUN npm run build
 
-# SQLite database + session secret. Mount a volume here so data survives redeploys.
+ENV NODE_ENV=production
+
+# SQLite database + session secret when no remote database is configured.
 RUN mkdir -p /app/data
 VOLUME ["/app/data"]
 

@@ -3,7 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const { PORT } = require('./src/config');
-require('./src/db'); // initialise schema and seed the admin account
+const db = require('./src/db');
 const { attachUser } = require('./src/auth');
 const leaderboard = require('./src/leaderboard');
 
@@ -39,16 +39,45 @@ app.use('/api', (req, res) => {
 });
 
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  // Malformed or oversized request bodies are the client's fault, not a server error.
+  if (err && (err.type === 'entity.parse.failed' || err.type === 'entity.too.large')) {
+    return res.status(err.status || 400).json({ error: 'Invalid request body.' });
+  }
   console.error(err);
-  res.status(500).json({ error: 'An unexpected error occurred. Please try again.' });
+  return res.status(500).json({ error: 'An unexpected error occurred. Please try again.' });
 });
 
-// Publish finished weeks and refresh the current week on Sundays.
-leaderboard.runPublishJob();
-setInterval(leaderboard.runPublishJob, 60 * 60 * 1000).unref();
+async function publishJob() {
+  try {
+    await leaderboard.runPublishJob();
+  } catch (error) {
+    console.error('Weekly publish job failed:', error);
+  }
+}
 
-app.listen(PORT, () => {
-  console.log(`Sharaang Fun Shooting running at http://localhost:${PORT}`);
-  console.log(`Admin login: ${process.env.ADMIN_USERNAME || 'admin'} / ${process.env.ADMIN_PASSWORD || 'admin123'} (change via env vars)`);
-  if (!hasBuiltFrontend) console.log('Note: React frontend not built yet — run "npm run build" for the full site.');
+async function start() {
+  await db.init(); // create tables and seed the admin account + ranges on first run
+  console.log(`Database: ${db.describe()}`);
+
+  // Publish finished weeks and refresh the current week on Sundays.
+  await publishJob();
+  setInterval(publishJob, 60 * 60 * 1000).unref();
+
+  app.listen(PORT, () => {
+    console.log(`Sharaang Fun Shooting running at http://localhost:${PORT}`);
+    const adminUser = process.env.ADMIN_USERNAME || 'admin';
+    if (process.env.ADMIN_PASSWORD) {
+      console.log(`Admin login: ${adminUser} (password from ADMIN_PASSWORD)`);
+    } else if (process.env.NODE_ENV === 'production') {
+      console.log(`Admin login: ${adminUser} / admin123 (default — set ADMIN_PASSWORD to change it)`);
+    } else {
+      console.log(`Admin login: ${adminUser} / admin123`);
+    }
+    if (!hasBuiltFrontend) console.log('Note: React frontend not built yet — run "npm run build" for the full site.');
+  });
+}
+
+start().catch((error) => {
+  console.error('Failed to start server:', error);
+  process.exit(1);
 });

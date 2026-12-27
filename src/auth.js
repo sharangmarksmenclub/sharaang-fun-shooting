@@ -33,25 +33,29 @@ function clearCookie(res, name) {
   setCookie(res, name, '', 0);
 }
 
-function attachUser(req, res, next) {
-  const cookies = parseCookies(req);
-  const payload = verifyToken(cookies[SESSION_COOKIE]);
-  req.user = null;
-  if (payload && payload.id) {
-    const user = db.prepare('SELECT id, username, role, location_id FROM users WHERE id = ?').get(payload.id);
-    if (user) req.user = user;
-  }
-
-  req.flash = null;
-  if (cookies[FLASH_COOKIE]) {
-    try {
-      req.flash = JSON.parse(Buffer.from(cookies[FLASH_COOKIE], 'base64url').toString('utf8'));
-    } catch {
-      req.flash = null;
+async function attachUser(req, res, next) {
+  try {
+    const cookies = parseCookies(req);
+    const payload = verifyToken(cookies[SESSION_COOKIE]);
+    req.user = null;
+    if (payload && payload.id) {
+      const user = await db.get('SELECT id, username, role, location_id FROM users WHERE id = ?', [payload.id]);
+      if (user) req.user = user;
     }
-    clearCookie(res, FLASH_COOKIE);
+
+    req.flash = null;
+    if (cookies[FLASH_COOKIE]) {
+      try {
+        req.flash = JSON.parse(Buffer.from(cookies[FLASH_COOKIE], 'base64url').toString('utf8'));
+      } catch {
+        req.flash = null;
+      }
+      clearCookie(res, FLASH_COOKIE);
+    }
+    next();
+  } catch (error) {
+    next(error);
   }
-  next();
 }
 
 function login(res, user) {

@@ -1,25 +1,35 @@
-# Render Blueprint — deploys the Node/Express + SQLite app as a web service.
-# On https://dashboard.render.com: New + -> Blueprint -> pick this repo.
-# The persistent disk is required so the database and sessions survive deploys.
+# Render Blueprint — deploys the Node/Express app as a FREE web service.
+# Database: Turso Cloud (free libSQL/SQLite). The app needs no local disk in this setup.
+#
+# On https://dashboard.render.com: New + -> Blueprint -> pick this repo -> Apply.
+# You will be asked for:
+#   TURSO_DATABASE_URL  e.g. libsql://sharaang-<org>.turso.io
+#   TURSO_AUTH_TOKEN    database token from `turso db tokens create` / Turso dashboard
+#   ADMIN_PASSWORD      the password for the `admin` login
 services:
   - type: web
     name: sharaang-fun-shooting
     runtime: node
-    plan: starter
+    plan: free
     region: singapore
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /
     envVars:
       - key: NODE_VERSION
         value: "24"
-      - key: DATA_DIR
-        value: /var/data
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
       - key: ADMIN_USERNAME
         value: admin
       - key: ADMIN_PASSWORD
         sync: false
-    disk:
-      name: sharaang-data
-      mountPath: /var/data
-      sizeGB: 1
+# Notes:
+# - Free services spin down after 15 idle minutes and wake in about a minute. The free
+#   plan includes 750 instance hours per month, enough for one service to stay awake all
+#   month; ping the site every 10 minutes (e.g. cron-job.org or UptimeRobot) to keep it warm.
+# - render.yaml uses `plan: free` because free web services cannot attach persistent disks.
